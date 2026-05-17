@@ -1,6 +1,7 @@
 package zio.test
 
 import zio.test.Assertion._
+import zio.test.TestAspect.scala2Only
 
 object CompileSpec extends ZIOBaseSpec {
 
@@ -22,6 +23,24 @@ object CompileSpec extends ZIOBaseSpec {
       val assertRight = assertZIO(typeCheck("1 + 1"))(isRight(anything))
       val assertLeft  = assertZIO(typeCheck("1 ++ 1"))(isLeft(anything))
       (assertLeft <*> assertRight).map { case (l, r) => l && r }
-    }
+    },
+    test("assertTrueZIO can be returned directly from flatMap") {
+      assertZIO(
+        typeCheck("""
+          import zio.{Scope, ZIO}
+
+          new _root_.zio.test.ZIOSpecDefault {
+            val foo = ZIO.succeed(1)
+
+            override def spec: _root_.zio.test.Spec[_root_.zio.test.TestEnvironment with Scope, Any] =
+              _root_.zio.test.suite("FooSuite")(
+                _root_.zio.test.test("foo test")(
+                  foo.flatMap(result => _root_.zio.test.assertTrueZIO(result == 1))
+                )
+              )
+          }
+        """)
+      )(isRight(anything))
+    } @@ scala2Only
   )
 }

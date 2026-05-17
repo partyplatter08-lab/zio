@@ -17,6 +17,9 @@ class SmartAssertMacros(val c: blackbox.Context) {
       q"$acc && $assert"
     }
 
+  def assertZIO_impl(expr: c.Expr[Boolean], exprs: c.Expr[Boolean]*)(trace: c.Expr[zio.Trace]): c.Tree =
+    q"$TestResult.liftTestResultToZIO(${assert_impl(expr, exprs: _*)})($trace)"
+
   sealed trait AST { self =>
     def span: (Int, Int)
     def withSpan(span0: (Int, Int)): AST =

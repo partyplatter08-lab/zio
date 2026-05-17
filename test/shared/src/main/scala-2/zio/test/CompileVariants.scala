@@ -38,6 +38,12 @@ trait CompileVariants {
   def assertTrue(expr: Boolean): TestResult = macro SmartAssertMacros.assertOne_impl
 
   /**
+   * Checks the assertion holds and returns the result as a ZIO effect.
+   */
+  def assertTrueZIO(expr: Boolean, exprs: Boolean*)(implicit trace: Trace): UIO[TestResult] =
+    macro SmartAssertMacros.assertZIO_impl
+
+  /**
    * Checks the assertion holds for the given value.
    */
   def assert[A](expr: => A)(assertion: Assertion[A]): TestResult =

@@ -47,6 +47,21 @@ test("updating ref") {
 }
 ```
 
+When the final assertion is returned from a `flatMap` callback, use `assertTrueZIO` so the smart assertion is produced as a ZIO effect:
+
+```scala mdoc:compile-only
+import zio._
+import zio.test.{test, _}
+
+test("updating ref") {
+  Ref.make(0).flatMap { ref =>
+    ref.update(_ + 1) *> ref.get.flatMap { value =>
+      assertTrueZIO(value == 1)
+    }
+  }
+}
+```
+
 Using `assertTrue` with for-comprehension style, we can think of testing as these three steps:
 
 1. **Set up the test** — In this section we should setup the system under test (e.g. `Ref.make(0)`).
