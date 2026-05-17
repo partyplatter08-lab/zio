@@ -24,7 +24,7 @@ object CompileSpec extends ZIOBaseSpec {
       val assertLeft  = assertZIO(typeCheck("1 ++ 1"))(isLeft(anything))
       (assertLeft <*> assertRight).map { case (l, r) => l && r }
     },
-    test("assertTrueZIO can be returned directly from flatMap") {
+    test("assertTrue in flatMap reports a directed Scala 2 diagnostic") {
       assertZIO(
         typeCheck("""
           import zio.{Scope, ZIO}
@@ -35,12 +35,17 @@ object CompileSpec extends ZIOBaseSpec {
             override def spec: _root_.zio.test.Spec[_root_.zio.test.TestEnvironment with Scope, Any] =
               _root_.zio.test.suite("FooSuite")(
                 _root_.zio.test.test("foo test")(
-                  foo.flatMap(result => _root_.zio.test.assertTrueZIO(result == 1))
+                  foo.flatMap(result => _root_.zio.test.assertTrue(result == 1))
                 )
               )
           }
         """)
-      )(isRight(anything))
+      )(
+        isLeft(
+          containsString("assertTrue cannot be returned directly from ZIO.flatMap on Scala 2") &&
+            containsString("Use map or a for-comprehension yield for the final assertion")
+        )
+      )
     } @@ scala2Only
   )
 }

@@ -12,13 +12,18 @@ class SmartAssertMacros(val c: blackbox.Context) {
   private val Arrow      = q"_root_.zio.test.TestArrow"
   private val TestResult = q"_root_.zio.test.TestResult"
 
+  def assertFlatMapError_impl(exprs: c.Expr[Any]*): c.Tree =
+    c.abort(
+      c.enclosingPosition,
+      "assertTrue cannot be returned directly from ZIO.flatMap on Scala 2 because it produces a TestResult, " +
+        "not a ZIO effect. Use map or a for-comprehension yield for the final assertion, or use assertZIO for " +
+        "effectful assertions."
+    )
+
   def assert_impl(expr: c.Expr[Boolean], exprs: c.Expr[Boolean]*): c.Tree =
     exprs.map(assertOne_impl).foldLeft(assertOne_impl(expr)) { (acc, assert) =>
       q"$acc && $assert"
     }
-
-  def assertZIO_impl(expr: c.Expr[Boolean], exprs: c.Expr[Boolean]*)(trace: c.Expr[zio.Trace]): c.Tree =
-    q"$TestResult.liftTestResultToZIO(${assert_impl(expr, exprs: _*)})($trace)"
 
   sealed trait AST { self =>
     def span: (Int, Int)
