@@ -31,9 +31,6 @@ object SmartAssertMacros {
   def smartAssert(exprs: Expr[Seq[Boolean]])(using Quotes): Expr[TestResult] =
     SmartAssertMacros.smartAssert_impl(exprs)
 
-  def smartAssertZIO(exprs: Expr[Seq[Boolean]])(using Quotes): Expr[UIO[TestResult]] =
-    '{ TestResult.liftTestResultToZIO(${ SmartAssertMacros.smartAssert_impl(exprs) }) }
-
   extension (using Quotes)(typeRepr: quotes.reflect.TypeRepr) {
     def typeTree: quotes.reflect.TypeTree = {
       import quotes.reflect._

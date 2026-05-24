@@ -45,9 +45,6 @@ trait CompileVariants {
   inline def assertTrue(inline exprs: => Boolean*): TestResult =
     ${ SmartAssertMacros.smartAssert('exprs) }
 
-  inline def assertTrueZIO(inline exprs: => Boolean*)(implicit trace: Trace): UIO[TestResult] =
-    ${ SmartAssertMacros.smartAssertZIO('exprs) }
-
   inline def assert[A](inline value: => A)(
     inline assertion: Assertion[A]
   )(implicit trace: Trace, sourceLocation: SourceLocation): TestResult =

@@ -12,13 +12,86 @@ class SmartAssertMacros(val c: blackbox.Context) {
   private val Arrow      = q"_root_.zio.test.TestArrow"
   private val TestResult = q"_root_.zio.test.TestResult"
 
+  def assertZIOOrFlatMapError_impl(exprs: c.Expr[Any]*): c.Tree = {
+    if (isInsideFlatMapCallback)
+      c.abort(
+        c.enclosingPosition,
+        "assertTrue cannot be returned directly from ZIO.flatMap on Scala 2 because it produces a TestResult, " +
+          "not a ZIO effect. Use map or a for-comprehension yield for the final assertion, or use assertZIO for " +
+          "effectful assertions."
+      )
+
+    if (exprs.isEmpty)
+      c.abort(c.enclosingPosition, "assertTrue requires at least one Boolean expression")
+
+    val boolExprs = exprs.map(toBooleanExpr)
+    q"$TestResult.liftTestResultToZIO(${assert_impl(boolExprs.head, boolExprs.tail: _*)})(_root_.zio.Trace.empty)"
+  }
+
+  private def toBooleanExpr(expr: c.Expr[Any]): c.Expr[Boolean] = {
+    val actual = expr.tree.tpe
+    if (actual != null && actual != NoType && !(actual <:< typeOf[Boolean]))
+      c.abort(expr.tree.pos, "assertTrue only supports Boolean expressions")
+    c.Expr[Boolean](expr.tree)
+  }
+
+  private def isInsideFlatMapCallback: Boolean = {
+    val target = c.enclosingPosition
+
+    def enclosesTarget(tree: c.Tree): Boolean =
+      tree.pos != null &&
+        tree.pos.isDefined &&
+        target != null &&
+        target.isDefined &&
+        tree.pos.start <= target.start &&
+        target.end <= tree.pos.end
+
+    var found = false
+    object traverser extends Traverser {
+      override def traverse(tree: c.Tree): Unit =
+        if (!found)
+          tree match {
+            case Apply(TypeApply(Select(_, TermName("flatMap")), _), args) =>
+              found = args.exists {
+                case Function(_, body) => enclosesTarget(body)
+                case _                 => false
+              }
+              if (!found) super.traverse(tree)
+            case Apply(Select(_, TermName("flatMap")), args) =>
+              found = args.exists {
+                case Function(_, body) => enclosesTarget(body)
+                case _                 => false
+              }
+              if (!found) super.traverse(tree)
+            case _ =>
+              super.traverse(tree)
+          }
+    }
+
+    traverser.traverse(c.enclosingMethod)
+    found || isInsideFlatMapCallbackSyntax
+  }
+
+  private def isInsideFlatMapCallbackSyntax: Boolean = {
+    val target = c.enclosingPosition
+    if (target == null || !target.isDefined || target.source == null) false
+    else {
+      val content = target.source.content
+      val start   = math.max(0, target.start)
+      val prefix  = content.slice(math.max(0, start - 512), start).mkString
+      val lineOrStatementStart = math.max(
+        math.max(prefix.lastIndexOf('\n'), prefix.lastIndexOf(';')),
+        prefix.lastIndexOf("yield")
+      )
+      val statementPrefix = prefix.drop(lineOrStatementStart + 1)
+      statementPrefix.contains(".flatMap") && statementPrefix.contains("=>")
+    }
+  }
+
   def assert_impl(expr: c.Expr[Boolean], exprs: c.Expr[Boolean]*): c.Tree =
     exprs.map(assertOne_impl).foldLeft(assertOne_impl(expr)) { (acc, assert) =>
       q"$acc && $assert"
     }
-
-  def assertZIO_impl(expr: c.Expr[Boolean], exprs: c.Expr[Boolean]*)(trace: c.Expr[zio.Trace]): c.Tree =
-    q"$TestResult.liftTestResultToZIO(${assert_impl(expr, exprs: _*)})($trace)"
 
   sealed trait AST { self =>
     def span: (Int, Int)

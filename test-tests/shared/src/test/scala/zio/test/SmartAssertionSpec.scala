@@ -160,12 +160,6 @@ object SmartAssertionSpec extends ZIOBaseSpec {
         result <- ref.get
       } yield assertTrue(!result)
     },
-    test("assertTrueZIO works inside flatMap") {
-      ZIO.succeed(1).flatMap(result => assertTrueZIO(result == 1))
-    },
-    test("assertTrueZIO reports assertion failures inside flatMap") {
-      ZIO.succeed(1).flatMap(result => assertTrueZIO(result == 2))
-    } @@ failing,
     test("contains must succeed when iterable contains specified element") {
       assertTrue(Seq("zio1", "scala").contains("scala"))
     },
